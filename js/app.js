@@ -6,70 +6,80 @@ import {
   getAllCards, saveCard, deleteCard, replaceAllCards,
   getSettings, saveSettings, requestPersistentStorage,
 } from './db.js';
-import { starterCards } from './defaults.js';
-import { renderBoard, renderStrip } from './board.js';
-import { sayCard, sayPhrase, stopAll } from './speech.js';
+import { renderChild, renderBoard } from './board.js';
+import { sayCard, stopAll } from './speech.js';
 import { openCardEditor, setSettingsProvider } from './editor.js';
 import { openSettings, askPin } from './settings.js';
 import { exportBackup, importBackup } from './backup.js';
 
 const $ = (id) => document.getElementById(id);
 
+// Больше карточек внизу не помещается на экране телефона
+const MAX_CHOICES = 6;
+
 // ---------- Состояние ----------
 
 const state = {
-  cards: [],      // все карточки по порядку
-  phrase: [],     // карточки, собранные в полосе фразы
+  cards: [],        // все карточки по порядку
+  selectedId: null, // какую карточку ребёнок выбрал (она показана большой)
   settings: null,
   parentMode: false,
 };
 
 setSettingsProvider(() => state.settings);
 
+// Карточки, которые видит ребёнок
+function childCards() {
+  return state.cards.filter((card) => card.active).slice(0, MAX_CHOICES);
+}
+
 // ---------- Отрисовка ----------
 
 function render() {
-  document.documentElement.style.setProperty('--columns', state.settings.columns);
-  document.body.classList.toggle('parent', state.parentMode);
+  const parent = state.parentMode;
+  $('child-view').hidden = parent;
+  $('board').hidden = !parent;
+  $('btn-done').hidden = !parent;
+  $('btn-settings').hidden = !parent;
+  $('btn-parent').hidden = parent;
 
-  renderBoard($('board'), state.cards, {
-    parentMode: state.parentMode,
-    onTap: onChildTap,
-    onEdit: editCard,
-    onMove: moveCard,
-    onAdd: () => editCard(null),
-  });
-  renderStrip($('strip'), state.phrase, removeFromPhrase);
-
-  $('mode-label').textContent = state.parentMode
-    ? 'Родительский режим: нажмите карточку, чтобы изменить её'
-    : '';
-  $('btn-done').hidden = !state.parentMode;
-  $('btn-settings').hidden = !state.parentMode;
-  $('btn-parent').hidden = state.parentMode;
+  if (parent) {
+    const count = state.cards.filter((card) => card.active).length;
+    $('mode-label').textContent = count > MAX_CHOICES
+      ? `Ребёнок видит только первые ${MAX_CHOICES} карточек «на экране»`
+      : 'Нажмите карточку, чтобы изменить её';
+    renderBoard($('board'), state.cards, {
+      onEdit: editCard,
+      onMove: moveCard,
+      onAdd: () => editCard(null),
+    });
+  }
+  else {
+    $('mode-label').textContent = '';
+    renderChildView();
+  }
 }
 
-// ---------- Режим ребёнка ----------
+function renderChildView() {
+  const cards = childCards();
+  const selected = cards.find((card) => card.id === state.selectedId) || null;
+  $('empty-hint').hidden = cards.length > 0;
+  renderChild($('big'), $('choices'), cards, selected, onChoose, onBigTap);
+}
 
-const MAX_PHRASE = 8;
+// ---------- Экран ребёнка ----------
 
-function onChildTap(card) {
-  if (state.phrase.length < MAX_PHRASE) state.phrase.push(card);
-  renderStrip($('strip'), state.phrase, removeFromPhrase);
+// Ребёнок выбрал карточку внизу — она становится большой
+function onChoose(card) {
+  state.selectedId = card.id;
+  renderChildView();
   if (state.settings.speakOnTap) sayCard(card, state.settings);
 }
 
-function removeFromPhrase(index) {
-  state.phrase.splice(index, 1);
-  renderStrip($('strip'), state.phrase, removeFromPhrase);
+// Нажатие на большую карточку повторяет слово
+function onBigTap(card) {
+  sayCard(card, state.settings);
 }
-
-$('btn-say').addEventListener('click', () => sayPhrase(state.phrase, state.settings));
-$('btn-clear').addEventListener('click', () => {
-  stopAll();
-  state.phrase = [];
-  renderStrip($('strip'), state.phrase, removeFromPhrase);
-});
 
 // ---------- Вход в родительский режим ----------
 // Кнопку нужно удерживать 2 секунды. Случайное нажатие ничего не сделает.
@@ -105,6 +115,7 @@ parentButton.addEventListener('contextmenu', (event) => event.preventDefault());
 
 $('btn-done').addEventListener('click', () => {
   state.parentMode = false;
+  state.selectedId = null; // ребёнок начинает с чистого экрана
   render();
 });
 
@@ -118,14 +129,12 @@ async function editCard(card) {
   if (result.deleted) {
     await deleteCard(result.card.id);
     state.cards = state.cards.filter((c) => c.id !== result.card.id);
-    state.phrase = state.phrase.filter((c) => c.id !== result.card.id);
-  } else {
+  }
+  else {
     await saveCard(result.card);
     const index = state.cards.findIndex((c) => c.id === result.card.id);
     if (index >= 0) state.cards[index] = result.card;
     else state.cards.push(result.card);
-    // Обновляем карточку и в полосе фразы, если она там есть
-    state.phrase = state.phrase.map((c) => (c.id === result.card.id ? result.card : c));
   }
   render();
 }
@@ -149,7 +158,6 @@ $('btn-settings').addEventListener('click', () => {
     async onChange(settings) {
       state.settings = settings;
       await saveSettings(settings);
-      render();
     },
     async onExport() {
       await exportBackup(state.cards);
@@ -160,16 +168,15 @@ $('btn-settings').addEventListener('click', () => {
         if (!confirm(`Заменить текущие карточки на ${cards.length} из файла?`)) return;
         await replaceAllCards(cards);
         state.cards = await getAllCards();
-        state.phrase = [];
         render();
-      } catch (error) {
+      }
+      catch (error) {
         alert('Не удалось загрузить файл: ' + error.message);
       }
     },
     async onReset() {
-      await replaceAllCards(starterCards());
-      state.cards = await getAllCards();
-      state.phrase = [];
+      await replaceAllCards([]);
+      state.cards = [];
       render();
     },
   });
@@ -179,14 +186,6 @@ $('btn-settings').addEventListener('click', () => {
 
 async function init() {
   state.settings = await getSettings();
-
-  // Первый запуск: кладём стартовый набор карточек
-  if (!state.settings.initialized) {
-    await replaceAllCards(starterCards());
-    state.settings.initialized = true;
-    await saveSettings(state.settings);
-  }
-
   state.cards = await getAllCards();
   render();
   requestPersistentStorage();

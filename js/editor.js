@@ -1,6 +1,6 @@
 // ============================================================
 // Редактор карточки (родительский режим)
-// Фото с камеры или из галереи, либо эмодзи; подпись; запись голоса.
+// Главное — фото настоящей вещи ребёнка. Эмодзи — только временная замена.
 // ============================================================
 
 import { createCardElement } from './board.js';
@@ -17,6 +17,7 @@ const labelInput = $('card-label');
 const photoInput = $('card-photo');
 const galleryInput = $('card-gallery');
 const emojiInput = $('card-emoji');
+const activeInput = $('card-active');
 const recordButton = $('btn-record');
 const playButton = $('btn-play');
 const removeAudioButton = $('btn-remove-audio');
@@ -53,7 +54,9 @@ async function onPhotoChosen(event) {
     draft.emoji = '';
     emojiInput.value = '';
     updatePreview();
-  } catch (error) {
+    if (!labelInput.value.trim()) labelInput.focus();
+  }
+  catch (error) {
     alert(error.message);
   }
 }
@@ -75,9 +78,11 @@ async function toggleRecording() {
     recordHint.textContent = 'Говорите… (не больше 5 секунд)';
     const blob = await recording.result;
     if (blob.size > 0) draft.audio = blob;
-  } catch {
+  }
+  catch {
     alert('Нет доступа к микрофону. Разрешите его в настройках браузера.');
-  } finally {
+  }
+  finally {
     recording = null;
     recordButton.textContent = '🎙 Записать голос';
     recordButton.classList.remove('recording');
@@ -123,7 +128,12 @@ saveButton.addEventListener('click', () => {
     labelInput.focus();
     return;
   }
+  if (!draft.image && !draft.emoji) {
+    alert('Добавьте фото (или эмодзи).');
+    return;
+  }
   draft.label = label;
+  draft.active = activeInput.checked;
   close({ deleted: false, card: draft });
 });
 
@@ -132,17 +142,16 @@ saveButton.addEventListener('click', () => {
 export function openCardEditor(card, nextOrder) {
   const isNew = !card;
   draft = isNew
-    ? { id: newId(), label: '', emoji: '🙂', image: null, audio: null, order: nextOrder }
+    ? { id: newId(), label: '', emoji: '', image: null, audio: null, order: nextOrder, active: true }
     : { ...card };
 
   title.textContent = isNew ? 'Новая карточка' : 'Изменить карточку';
   labelInput.value = isNew ? '' : card.label;
   emojiInput.value = draft.image ? '' : (draft.emoji || '');
+  activeInput.checked = !!draft.active;
   deleteButton.hidden = isNew;
   updatePreview();
 
   dialog.showModal();
-  if (isNew) labelInput.focus();
-
   return new Promise((resolve) => { finish = resolve; });
 }

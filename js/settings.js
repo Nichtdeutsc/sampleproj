@@ -8,7 +8,6 @@ const dialog = $('settings-dialog');
 const sound = $('set-sound');
 const volume = $('set-volume');
 const speakOnTap = $('set-speak-on-tap');
-const columns = $('set-columns');
 const pin = $('set-pin');
 
 let handlers = null;
@@ -20,13 +19,12 @@ function emitChange() {
     sound: sound.checked,
     volume: Number(volume.value),
     speakOnTap: speakOnTap.checked,
-    columns: Number(columns.value),
     pin: pin.value.trim(),
   };
   handlers.onChange(current);
 }
 
-[sound, volume, speakOnTap, columns, pin].forEach((input) => {
+[sound, volume, speakOnTap, pin].forEach((input) => {
   input.addEventListener('change', emitChange);
 });
 
@@ -38,7 +36,7 @@ $('input-import').addEventListener('change', (event) => {
   if (file) handlers.onImport(file);
 });
 $('btn-reset').addEventListener('click', () => {
-  if (confirm('Удалить все карточки и вернуть стартовый набор?')) handlers.onReset();
+  if (confirm('Удалить все карточки? Это нельзя отменить. Сначала можно сохранить резервную копию.')) handlers.onReset();
 });
 
 // handlers: { onChange(settings), onExport(), onImport(file), onReset() }
@@ -48,7 +46,6 @@ export function openSettings(settings, newHandlers) {
   sound.checked = settings.sound;
   volume.value = settings.volume;
   speakOnTap.checked = settings.speakOnTap;
-  columns.value = String(settings.columns);
   pin.value = settings.pin;
   dialog.showModal();
 }

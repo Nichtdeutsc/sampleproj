@@ -1,5 +1,5 @@
 // ============================================================
-// Отрисовка карточек: сетка и полоса фразы
+// Отрисовка карточек: экран ребёнка и сетка родительского режима
 // ============================================================
 
 // Для каждого фото (Blob) создаём ссылку один раз и переиспользуем,
@@ -27,7 +27,8 @@ export function createCardElement(card) {
     img.src = urlFor(card.image);
     img.alt = '';
     el.append(img);
-  } else {
+  }
+  else {
     const emoji = document.createElement('span');
     emoji.className = 'emoji';
     emoji.textContent = card.emoji || '❔';
@@ -42,71 +43,89 @@ export function createCardElement(card) {
   return el;
 }
 
-// Небольшая кнопка-инструмент для родительского режима
+// ---------- Экран ребёнка ----------
+// cards    — карточки, которые родитель разрешил показывать
+// selected — карточка, выбранная сейчас (или null)
+// Если карточка одна, она сразу большая и ряда выбора нет:
+// это первый этап PECS, ребёнок учится только «отдавать» карточку.
+export function renderChild(bigEl, choicesEl, cards, selected, onChoose, onBigTap) {
+  bigEl.replaceChildren();
+  choicesEl.replaceChildren();
+
+  const shown = cards.length === 1 ? cards[0] : selected;
+  if (shown) {
+    const big = createCardElement(shown);
+    big.addEventListener('click', () => onBigTap(shown));
+    bigEl.append(big);
+  }
+
+  choicesEl.hidden = cards.length <= 1;
+  if (cards.length <= 1) return;
+
+  cards.forEach((card) => {
+    const el = createCardElement(card);
+    if (selected && selected.id === card.id) el.classList.add('selected');
+    el.addEventListener('click', () => onChoose(card));
+    choicesEl.append(el);
+  });
+}
+
+// ---------- Родительский режим ----------
+
+// Небольшая кнопка-инструмент на карточке
 function toolButton(text, title, onClick) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = text;
   button.title = title;
   button.addEventListener('click', (event) => {
-    event.stopPropagation(); // чтобы не сработал клик по самой карточке
+    event.stopPropagation(); // чтобы не открылся редактор
     onClick();
   });
   return button;
 }
 
-// Сетка карточек.
-// В режиме ребёнка нажатие добавляет карточку во фразу.
-// В родительском режиме нажатие открывает редактор, есть стрелки
-// для перестановки и плитка «+» для новой карточки.
-export function renderBoard(container, cards, options) {
-  const { parentMode, onTap, onEdit, onMove, onAdd } = options;
+// Все карточки. Нажатие открывает редактор, стрелки меняют порядок,
+// плитка «+» добавляет новую карточку.
+export function renderBoard(container, cards, { onEdit, onMove, onAdd }) {
   container.replaceChildren();
 
   cards.forEach((card, index) => {
     const el = createCardElement(card);
+    el.addEventListener('click', () => onEdit(card));
 
-    if (parentMode) {
-      el.addEventListener('click', () => onEdit(card));
-
-      const tools = document.createElement('div');
-      tools.className = 'tools';
-      if (index > 0) tools.append(toolButton('◀', 'Переместить левее', () => onMove(card, -1)));
-      if (index < cards.length - 1) tools.append(toolButton('▶', 'Переместить правее', () => onMove(card, 1)));
-      el.append(tools);
-
-      if (card.audio) {
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = '🎙';
-        badge.title = 'Есть запись голоса';
-        el.append(badge);
-      }
-    } else {
-      el.addEventListener('click', () => onTap(card));
+    if (card.active) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = 'на экране';
+      el.append(badge);
+    }
+    else {
+      el.classList.add('inactive');
     }
 
+    if (card.audio) {
+      const audio = document.createElement('span');
+      audio.className = 'badge audio';
+      audio.textContent = '🎙';
+      audio.title = 'Записан голос';
+      el.append(audio);
+    }
+
+    const tools = document.createElement('div');
+    tools.className = 'tools';
+    if (index > 0) tools.append(toolButton('◀', 'Переместить левее', () => onMove(card, -1)));
+    if (index < cards.length - 1) tools.append(toolButton('▶', 'Переместить правее', () => onMove(card, 1)));
+    el.append(tools);
+
     container.append(el);
   });
 
-  if (parentMode) {
-    const add = document.createElement('button');
-    add.type = 'button';
-    add.className = 'card add';
-    add.textContent = '+';
-    add.setAttribute('aria-label', 'Добавить карточку');
-    add.addEventListener('click', onAdd);
-    container.append(add);
-  }
-}
-
-// Полоса фразы. Нажатие на карточку в полосе убирает её.
-export function renderStrip(container, phrase, onRemove) {
-  container.replaceChildren();
-  phrase.forEach((card, index) => {
-    const el = createCardElement(card);
-    el.addEventListener('click', () => onRemove(index));
-    container.append(el);
-  });
-  container.scrollLeft = container.scrollWidth;
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'card add';
+  add.textContent = '+';
+  add.setAttribute('aria-label', 'Добавить карточку');
+  add.addEventListener('click', onAdd);
+  container.append(add);
 }

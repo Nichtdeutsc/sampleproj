@@ -29,6 +29,7 @@ export async function exportBackup(cards) {
       label: card.label,
       emoji: card.emoji || '',
       order: card.order,
+      active: !!card.active,
       image: card.image ? await blobToDataUrl(card.image) : null,
       audio: card.audio ? await blobToDataUrl(card.audio) : null,
     });
@@ -65,6 +66,7 @@ export async function importBackup(file) {
       label: String(card.label || '').slice(0, 40),
       emoji: String(card.emoji || '').slice(0, 4),
       order: Number.isFinite(card.order) ? card.order : index,
+      active: !!card.active,
       image,
       audio,
     });

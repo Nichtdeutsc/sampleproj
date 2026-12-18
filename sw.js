@@ -4,7 +4,7 @@
 // При изменении файлов увеличивайте номер версии в CACHE.
 // ============================================================
 
-const CACHE = 'pecs-v1';
+const CACHE = 'pecs-v2';
 
 const FILES = [
   './',
@@ -14,7 +14,6 @@ const FILES = [
   './icons/icon.svg',
   './js/app.js',
   './js/db.js',
-  './js/defaults.js',
   './js/speech.js',
   './js/media.js',
   './js/board.js',

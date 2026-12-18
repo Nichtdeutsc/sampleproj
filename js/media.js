@@ -3,10 +3,11 @@
 // ============================================================
 
 // ---------- Фото ----------
-// Фото с камеры весит несколько мегабайт. Уменьшаем до 512 px
-// и сжимаем в JPEG, чтобы сотни карточек помещались в память.
+// Фото с камеры весит несколько мегабайт. Обрезаем по центру до квадрата
+// (все карточки одинаковой формы), уменьшаем до 512 px и сжимаем в JPEG,
+// чтобы сотни карточек помещались в память.
 
-const MAX_SIZE = 512;
+const SIZE = 512;
 
 function loadImage(file) {
   return new Promise((resolve, reject) => {
@@ -20,17 +21,19 @@ function loadImage(file) {
 
 export async function resizeImage(file) {
   const img = await loadImage(file);
-  const scale = Math.min(1, MAX_SIZE / Math.max(img.width, img.height));
-  const width = Math.round(img.width * scale);
-  const height = Math.round(img.height * scale);
+
+  // Квадрат из центра фото
+  const side = Math.min(img.width, img.height);
+  const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+  const size = Math.min(SIZE, side);
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff'; // белый фон для прозрачных PNG
-  ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(img, 0, 0, width, height);
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
 }

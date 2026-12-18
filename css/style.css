@@ -10,7 +10,6 @@
   --danger: #a44a3f;
   --border: #d9d4c7;
   --radius: 16px;
-  --columns: 4;
 }
 
 * { box-sizing: border-box; }
@@ -38,61 +37,7 @@ body {
 
 button { font: inherit; color: inherit; }
 
-/* ---------- Полоса фразы ---------- */
-
-.strip-bar {
-  display: flex;
-  gap: 8px;
-  padding: 10px;
-  background: var(--accent-soft);
-  border-bottom: 2px solid var(--border);
-}
-
-.strip {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-  min-height: 96px;
-  padding: 6px;
-  overflow-x: auto;
-  background: var(--card);
-  border-radius: var(--radius);
-  border: 2px dashed var(--border);
-}
-
-.strip .card {
-  flex: 0 0 84px;
-  height: 84px;
-  padding: 4px;
-}
-.strip .card .emoji { font-size: 2.2rem; }
-.strip .card .label { margin-top: 2px; font-size: 0.8rem; }
-
-.strip-btn {
-  width: 72px;
-  border: none;
-  border-radius: var(--radius);
-  font-size: 2rem;
-  cursor: pointer;
-}
-.strip-btn.say { background: var(--accent); color: #fff; }
-.strip-btn.clear { background: var(--card); border: 2px solid var(--border); }
-
-/* ---------- Сетка карточек ---------- */
-
-.board {
-  flex: 1;
-  display: grid;
-  /* Число колонок задаётся в настройках, а не подстраивается под экран.
-     Так карточки всегда остаются на своих местах */
-  grid-template-columns: repeat(var(--columns), 1fr);
-  /* Высота ряда = высоте квадратной карточки, ряды не сжимаются */
-  grid-auto-rows: max-content;
-  gap: 12px;
-  padding: 12px;
-  overflow-y: auto;
-  align-content: start;
-}
+/* ---------- Карточка (общий вид) ---------- */
 
 .card {
   position: relative;
@@ -113,7 +58,8 @@ button { font: inherit; color: inherit; }
   width: 100%;
   flex: 1;
   min-height: 0;
-  object-fit: contain;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 6px);
   pointer-events: none;
 }
 
@@ -121,23 +67,88 @@ button { font: inherit; color: inherit; }
   flex: 1;
   display: flex;
   align-items: center;
-  font-size: clamp(2rem, 8vw, 4.5rem);
+  font-size: 3.5rem;
   line-height: 1;
 }
 
 .card .label {
   margin-top: 4px;
-  font-size: clamp(0.85rem, 2.4vw, 1.25rem);
+  font-size: 1.1rem;
   font-weight: 600;
   text-align: center;
 }
 
-/* Мягкая обратная связь при нажатии — без анимации */
-.card:active { background: var(--accent-soft); }
+/* ---------- Экран ребёнка ---------- */
+
+.child-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+/* Большая карточка занимает почти весь экран */
+.big {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Размер карточки считается от размеров этого блока (cqw/cqh) */
+  container-type: size;
+}
+
+/* Квадрат, вписанный в свободное место: и на узком телефоне, и на планшете */
+.big .card {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  border-width: 3px;
+  cursor: default;
+}
+.big .card .emoji { font-size: min(30vh, 40vw); }
+.big .card .label { font-size: clamp(1.5rem, 5vh, 3rem); margin-top: 8px; }
+
+/* Ряд выбора внизу. Карточки всегда на своих местах */
+.choices {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  height: clamp(90px, 20vh, 180px);
+}
+.choices .card { height: 100%; flex: 0 1 auto; }
+.choices .card .emoji { font-size: clamp(2rem, 10vh, 5rem); }
+.choices .card .label { font-size: clamp(0.8rem, 2.2vh, 1.2rem); }
+.choices .card.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+.empty-hint {
+  margin: auto;
+  max-width: 420px;
+  text-align: center;
+  font-size: 1.2rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
 
 /* ---------- Родительский режим ---------- */
 
-body.parent .board .card { border-style: dashed; }
+.board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 12px;
+  padding: 12px;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.board .card .emoji { font-size: 3rem; }
+.board .card .label { font-size: 1rem; }
+
+/* Карточки, которые ребёнок сейчас не видит, — бледнее */
+.board .card.inactive { opacity: 0.45; border-style: dashed; }
 
 .card .tools {
   position: absolute;
@@ -155,17 +166,22 @@ body.parent .board .card { border-style: dashed; }
   cursor: pointer;
 }
 
+.card .badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+}
+.card .badge.audio { top: auto; bottom: 30px; background: #fffd; color: var(--text); }
+
 .card.add {
   border-style: dashed;
   color: var(--accent);
   font-size: 3rem;
-}
-
-.card .badge {
-  position: absolute;
-  bottom: 4px;
-  left: 6px;
-  font-size: 0.8rem;
 }
 
 /* ---------- Нижняя панель ---------- */
@@ -174,7 +190,7 @@ body.parent .board .card { border-style: dashed; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 4px 10px;
 }
 
 .mode-label { flex: 1; color: var(--muted); font-size: 0.9rem; }
@@ -189,13 +205,13 @@ body.parent .board .card { border-style: dashed; }
 
 .hold-btn {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
-  font-size: 1.4rem;
+  color: #b9b3a6;
+  font-size: 1.2rem;
   overflow: hidden;
   cursor: pointer;
 }
@@ -231,7 +247,7 @@ dialog::backdrop { background: #0006; }
 .dialog-body h2, .dialog-body h3 { margin: 0; }
 
 .field { display: flex; flex-direction: column; gap: 4px; }
-.field.small { width: 110px; }
+.field.small { width: 110px; margin-top: 8px; }
 .field span { font-size: 0.85rem; color: var(--muted); }
 .field input, .field select, #pin-input {
   padding: 10px;
@@ -240,10 +256,14 @@ dialog::backdrop { background: #0006; }
   border-radius: 10px;
 }
 
-.check { display: flex; align-items: center; gap: 8px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+.check input { width: 22px; height: 22px; }
+
+.more summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .row.end { align-items: center; }
+.row.center { justify-content: center; }
 .spacer { flex: 1; }
 
 .btn {
@@ -261,8 +281,8 @@ dialog::backdrop { background: #0006; }
 .btn.recording { background: var(--danger); color: #fff; }
 
 .preview {
-  width: 140px;
-  height: 140px;
+  width: 160px;
+  height: 160px;
   align-self: center;
 }
 .preview .card { width: 100%; height: 100%; cursor: default; }

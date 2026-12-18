@@ -45,7 +45,8 @@ function run(storeName, mode, action) {
 }
 
 // ---------- Карточки ----------
-// Карточка: { id, label, emoji?, image?: Blob, audio?: Blob, order }
+// Карточка: { id, label, emoji?, image?: Blob, audio?: Blob, order, active }
+// active — показывать ли карточку ребёнку
 
 export async function getAllCards() {
   const cards = await run('cards', 'readonly', (store) => store.getAll());
@@ -60,7 +61,7 @@ export function deleteCard(id) {
   return run('cards', 'readwrite', (store) => store.delete(id));
 }
 
-// Заменить все карточки разом (стартовый набор, импорт)
+// Заменить все карточки разом (импорт, удаление всех)
 export function replaceAllCards(cards) {
   return run('cards', 'readwrite', (store) => {
     store.clear();
@@ -75,9 +76,7 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   volume: 0.7,
   speakOnTap: true,
-  columns: 4,
   pin: '',
-  initialized: false,
 };
 
 export async function getSettings() {
